@@ -1,0 +1,516 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VyVdS — Simulador de Aprendizaje Profundo</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --border: #38383a;
+  --text: #f2f2f7;
+  --muted: #8e8e93;
+  --hint: #636366;
+  
+  --focus-blue: #0a84ff;
+  --blue-bg: rgba(10, 132, 255, 0.15);
+  
+  --memory-green: #30d158;
+  --green-bg: rgba(48, 209, 88, 0.15);
+  
+  --alert-orange: #ff9f0a;
+  --orange-bg: rgba(255, 159, 10, 0.15);
+  
+  --error-red: #ff453a;
+  --red-bg: rgba(255, 69, 58, 0.15);
+
+  --t4: var(--focus-blue); --t4-bg: var(--blue-bg);
+  --t6: #bf5af2; --t6-bg: rgba(191, 90, 242, 0.15);
+  --t5: #ff375f; --t5-bg: rgba(255, 55, 95, 0.15);
+}
+body { 
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+  background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column;
+  -webkit-font-smoothing: antialiased; overflow: hidden; 
+}
+
+/* Header & Pomodoro */
+header {
+  background: rgba(28, 28, 30, 0.75); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border); padding: 0 1.5rem; height: 60px;
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.logo { font-weight: 600; font-size: 16px; letter-spacing: -0.3px; }
+.logo span { color: var(--focus-blue); font-weight: 500; }
+.main-toggle { display: flex; background: #2c2c2e; border-radius: 8px; padding: 3px; position: absolute; left: 50%; transform: translateX(-50%);}
+.toggle-btn { font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 6px; border: none; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s; }
+.toggle-btn.active { background: var(--hint); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+
+.pomodoro-widget { display: flex; align-items: center; gap: 10px; background: #2c2c2e; padding: 4px 12px; border-radius: 99px; }
+.pomo-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 0.5px; width: 48px; text-align: center;}
+.pomo-time.break { color: var(--memory-green); }
+.pomo-btn { background: var(--focus-blue); color: white; border: none; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 10px; }
+.pomo-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Workspace General */
+.main-workspace { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 2rem 1.5rem; overflow-y: auto; }
+.filter-row { display: flex; gap: 8px; margin-bottom: 2rem; flex-wrap: wrap; justify-content: center; }
+.ftab { font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; border-radius: 99px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s; }
+.ftab:hover { background: var(--surface); color: var(--text); }
+.ftab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.ftab.rep-tab { border-color: var(--orange-bg); color: var(--alert-orange); }
+.ftab.rep-tab.active { background: var(--alert-orange); color: #000; border-color: var(--alert-orange); }
+.workspace-container { width: 100%; max-width: 680px; position: relative; }
+
+/* Tarjetas y Nemotecnia */
+#flashcard-view { display: block; }
+.flash-counter { font-size: 13px; color: var(--muted); font-weight: 500; text-align: center; margin-bottom: 1rem; letter-spacing: 1px;}
+.fcard { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; min-height: 380px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 3rem 2.5rem; cursor: pointer; gap: 1.5rem; transition: all 0.2s; margin-bottom: 2rem; user-select: none; }
+.fcard:hover { border-color: var(--focus-blue); }
+.fcard-meta { display: flex; gap: 10px; align-items: center; }
+.fcard-num { font-family: ui-monospace, monospace; font-size: 12px; color: var(--hint); }
+.fcard-team { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.fcard-q { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1.35; }
+.fcard-tap { font-size: 13px; color: var(--focus-blue); font-weight: 500; margin-top: 1rem; opacity: 0.8; }
+.fcard-a { font-size: 22px; font-weight: 600; color: var(--memory-green); display: none; animation: pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); width: 100%;}
+.fcard-a.show { display: block; }
+
+/* Estilo para los tips nemotécnicos en modo historia/analogía */
+.mnemonic { display: block; margin-top: 18px; font-size: 15px; color: var(--muted); font-weight: 400; padding-top: 16px; border-top: 1px dashed var(--border); line-height: 1.5; text-align: left; background: rgba(255,255,255,0.03); padding: 15px; border-radius: 8px;}
+.mnemonic b { color: var(--focus-blue); font-weight: 600;}
+
+@keyframes pop { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
+.flash-nav { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.fnav-btn, .fmark { font-family: inherit; font-size: 14px; font-weight: 500; padding: 10px 20px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: all 0.2s; }
+.fnav-btn:hover, .fmark:hover { background: var(--border); }
+.flash-marks { display: flex; gap: 12px; justify-content: center; }
+.fmark.done-on { background: var(--green-bg); color: var(--memory-green); border-color: rgba(48, 209, 88, 0.3); }
+.fmark.flag-on { background: var(--orange-bg); color: var(--alert-orange); border-color: rgba(255, 159, 10, 0.3); }
+
+/* Examen */
+#test-view { display: none; }
+.test-header { display: flex; justify-content: space-between; margin-bottom: 1.5rem; font-size: 14px; color: var(--muted); font-weight: 500; }
+.test-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; margin-bottom: 1.5rem; }
+.test-q { font-size: 20px; font-weight: 600; color: var(--text); line-height: 1.4; margin-bottom: 2rem; }
+.options-grid { display: flex; flex-direction: column; gap: 10px; }
+.opt-btn { font-family: inherit; font-size: 15px; font-weight: 500; text-align: left; padding: 16px 20px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; transition: all 0.2s; line-height: 1.4; }
+.opt-btn:hover:not(:disabled) { background: #2c2c2e; border-color: var(--focus-blue); }
+.opt-btn:disabled { cursor: default; }
+.opt-btn.correct { background: var(--green-bg); border-color: var(--memory-green); color: var(--memory-green); }
+.opt-btn.wrong { background: var(--red-bg); border-color: var(--error-red); color: var(--error-red); opacity: 0.7; }
+.test-controls { display: flex; justify-content: flex-end; }
+.next-btn { display: none; background: var(--focus-blue); color: white; border: none; padding: 12px 24px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+.next-btn.show { display: block; animation: pop 0.2s; }
+.results-screen { text-align: center; padding: 3rem 1rem; display: none; }
+.score-circle { width: 120px; height: 120px; border-radius: 50%; border: 6px solid var(--focus-blue); display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; color: var(--text); margin: 0 auto 1.5rem; }
+.results-msg { font-size: 18px; color: var(--muted); margin-bottom: 2rem; }
+.retry-btn { background: var(--text); color: var(--bg); border: none; padding: 12px 30px; border-radius: 99px; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+/* Utilidades */
+.bg-t4 { background: var(--t4-bg); color: var(--t4); }
+.bg-t5 { background: var(--t5-bg); color: var(--t5); }
+.bg-t6 { background: var(--t6-bg); color: var(--t6); }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">VyVdS <span>Studio</span></div>
+  <div class="main-toggle">
+    <button class="toggle-btn active" onclick="switchAppMode('flash', this)">Tarjetas</button>
+    <button class="toggle-btn" onclick="switchAppMode('test', this)">Examen</button>
+  </div>
+  <div class="pomodoro-widget">
+    <span class="pomo-label" id="pomo-label">FOCUS</span>
+    <span class="pomo-time" id="pomo-time">25:00</span>
+    <button class="pomo-btn" id="pomo-btn" onclick="togglePomodoro()">▶</button>
+  </div>
+</header>
+
+<div class="main-workspace">
+  <div class="filter-row">
+    <button class="ftab active" onclick="setModule('all', this)">Todos</button>
+    <button class="ftab" onclick="setModule('4', this)">Eq. 4 (Pruebas)</button>
+    <button class="ftab" onclick="setModule('6', this)">Eq. 6 (Métricas)</button>
+    <button class="ftab" onclick="setModule('5', this)">Eq. 5 (Verif. Formal)</button>
+    <button class="ftab rep-tab" onclick="setModule('repasar', this)">⚑ Solo Repasar</button>
+  </div>
+
+  <div class="workspace-container">
+    <div id="flashcard-view">
+      <div class="flash-counter" id="fc-counter">0 / 0</div>
+      <div class="fcard" id="fcard" onclick="revealFlash()">
+        <div class="fcard-meta" id="fc-meta"><span class="fcard-num" id="fc-num"></span><span class="fcard-team" id="fc-team"></span></div>
+        <div class="fcard-q" id="fc-q">Cargando...</div>
+        <div class="fcard-tap" id="fc-tap">Toca para voltear</div>
+        <div class="fcard-a" id="fc-a"></div>
+      </div>
+      <div class="flash-nav">
+        <button class="fnav-btn" onclick="flashMove(-1)">← Ant</button>
+        <div class="flash-marks">
+          <button class="fmark" id="fm-done" onclick="flashMark('done')">✓ Dominada</button>
+          <button class="fmark" id="fm-flag" onclick="flashMark('flagged')">⚑ Repasar</button>
+        </div>
+        <button class="fnav-btn" onclick="flashMove(1)">Sig →</button>
+      </div>
+    </div>
+
+    <div id="test-view">
+      <div id="test-active-area">
+        <div class="test-header"><span id="test-team-badge" class="fcard-team"></span><span id="test-progress">Pregunta 1 de 10</span></div>
+        <div class="test-card">
+          <div class="test-q" id="test-q">¿Pregunta?</div>
+          <div class="options-grid" id="test-options"></div>
+        </div>
+        <div class="test-controls"><button class="next-btn" id="btn-next-q" onclick="nextTestQuestion()">Siguiente →</button></div>
+      </div>
+      <div class="results-screen" id="test-results">
+        <div class="score-circle" id="score-display">100%</div>
+        <div class="results-msg" id="results-msg"></div>
+        <button class="retry-btn" onclick="startTest()">Reintentar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- BASE DE DATOS CON ANALOGÍAS TÉCNICAS Y STORYTELLING ---
+const QS = [
+  /* EQUIPO 4: PRUEBAS */
+  {n:1,t:'4',q:'📝 ¿En qué fase se crean y revisan los casos de prueba?', a:'Desarrollo de casos de prueba<div class="mnemonic">💡 <b>Analogía:</b> Es como escribir tus Unit Tests (TDD) en Xcode justo antes o durante la fase de programar la lógica. Estás <b>desarrollando</b> la prueba.</div>'},
+  {n:2,t:'4',q:'⚙️ ¿Qué tipo de pruebas se fundamentan en las funciones que debe cumplir un sistema?', a:'Pruebas funcionales<div class="mnemonic">💡 <b>Analogía:</b> ¿El botón de login hace login? ¿El carrito suma el total? Evalúan los "Features" o las <b>funciones</b> explícitas del software.</div>'},
+  {n:3,t:'4',q:'🚀 ¿Qué tipo de prueba evalúa aspectos como rendimiento, seguridad y usabilidad?', a:'Pruebas no funcionales<div class="mnemonic">💡 <b>Analogía:</b> El login funciona (eso es funcional), pero... ¿tarda 10 segundos en cargar o te pueden inyectar SQL? Evalúa el "Cómo" opera, <b>no sus funciones</b> básicas.</div>'},
+  {n:4,t:'4',q:'🏗️ ¿Qué tipo de pruebas examinan el código fuente, lógica interna, estructuras de control y flujos de datos?', a:'Pruebas estructurales<div class="mnemonic">💡 <b>Analogía:</b> Es revisar la "obra negra" de tu app. Entrar a ver si los bloques `if/else`, los ciclos `while` y la <b>estructura</b> del código fuente están bien construidos.</div>'},
+  {n:5,t:'4',q:'🧱 ¿Cuál es el nivel más básico dentro del proceso de pruebas de software?', a:'Pruebas unitarias<div class="mnemonic">💡 <b>Analogía:</b> Probar una sola función en C# o Swift que suma dos números. Es la pieza más pequeña, la <b>unidad</b> básica.</div>'},
+  {n:6,t:'4',q:'🌐 ¿Qué prueba verifica el funcionamiento completo del sistema?', a:'Pruebas de sistema<div class="mnemonic">💡 <b>Analogía:</b> Instalar el `.ipa` o `.apk` en el celular, conectado a la base de datos de producción con el backend corriendo. Pruebas el <b>sistema</b> entero.</div>'},
+  {n:7,t:'4',q:'📄 ¿Qué documento contiene los pasos y resultados esperados de una prueba?', a:'Caso de prueba<div class="mnemonic">💡 <b>Analogía:</b> El ticket de Jira que dice: 1. Abre app, 2. Pon correo malo, 3. Resultado esperado: "Error". Esa receta es un <b>caso</b>.</div>'},
+  {n:8,t:'4',q:'📦 Tipo de prueba que se realiza SIN conocimiento de los componentes internos del sistema', a:'Caja negra<div class="mnemonic">💡 <b>Analogía:</b> Consumir la API de OpenAI. Mandas un JSON, te regresa un texto. No tienes idea de cómo está programado su backend (está en una <b>caja negra</b> para ti).</div>'},
+  {n:9,t:'4',q:'🔍 Prueba CON acceso al código fuente donde el evaluador puede descubrir errores internos', a:'Caja blanca<div class="mnemonic">💡 <b>Analogía:</b> Correr la app en modo Debug, poniendo *breakpoints* y viendo línea por línea cómo cambian las variables porque el código es visible (<b>caja blanca/transparente</b>).</div>'},
+  {n:10,t:'4',q:'🛤️ ¿Qué técnica de caja blanca revisa los caminos lógicos del programa?', a:'Cobertura<div class="mnemonic">💡 <b>Analogía:</b> Si tienes un `if/else`, la prueba debe entrar por ambas llaves. Si lo logras, tienes un 100% de Code Coverage (<b>cobertura</b> total).</div>'},
+  {n:11,t:'4',q:'🧩 Su objetivo es detectar errores en la interacción y comunicación entre módulos', a:'Pruebas de integración<div class="mnemonic">💡 <b>Analogía:</b> Tu UI en SwiftUI funciona. Tu base de datos CoreData funciona. Ahora hay que ver si al pulsar el botón se guarda el dato. Estás <b>integrando</b> las piezas.</div>'},
+  {n:12,t:'4',q:'💥 ¿Qué enfoque de integración une TODOS los módulos al mismo tiempo?', a:'Big Bang<div class="mnemonic">💡 <b>Analogía:</b> Hacerle merge a 50 commits de diferentes branches el viernes a las 5 PM sin haber probado antes. Un <b>Big Bang</b> (explosión y caos asegurado).</div>'},
+  {n:13,t:'4',q:'⬇️ ¿Qué enfoque de integración empieza por los módulos SUPERIORES?', a:'Top Down<div class="mnemonic">💡 <b>Analogía:</b> Probar primero la Interfaz Gráfica (UI) metiendo datos falsos, y poco a poco bajar hasta probar la Base de Datos. Vas desde el techo (<b>Top</b>) al piso (<b>Down</b>).</div>'},
+  {n:14,t:'4',q:'⬆️ ¿Qué enfoque de integración empieza por los módulos INFERIORES?', a:'Bottom Up<div class="mnemonic">💡 <b>Analogía:</b> Al revés. Primero te aseguras que la Base de Datos conecte (piso/<b>Bottom</b>), luego las APIs, y al último dejas las vistas del usuario (techo/<b>Up</b>).</div>'},
+  {n:15,t:'4',q:'⏱️ ¿Qué tipo de prueba evalúa velocidad, estabilidad y comportamiento bajo carga?', a:'Pruebas de rendimiento<div class="mnemonic">💡 <b>Analogía:</b> Hacerle un *stress test* a tu API para ver cuánta memoria RAM y CPU gasta antes de tronar. Evalúas su <b>rendimiento</b>.</div>'},
+  {n:16,t:'4',q:'👥 ¿Qué prueba verifica el comportamiento del sistema con muchos usuarios simultáneos?', a:'Prueba de carga<div class="mnemonic">💡 <b>Analogía:</b> Es simular que es el Buen Fin y meterle 10,000 requests por segundo a tu servidor para ver si soporta esa <b>carga</b> pesada.</div>'},
+  {n:17,t:'4',q:'✅ Proceso que revisa que el software se construye correctamente según los requisitos', a:'Verificación<div class="mnemonic">💡 <b>Analogía:</b> ¿Compila sin warnings? ¿Seguimos los guidelines de diseño de Apple? Estás verificando que el código/producto esté bien hecho (<b>Ver</b>ificación).</div>'},
+  {n:18,t:'4',q:'🎯 Proceso que comprueba que el software cumple con lo que necesita el usuario', a:'Validación<div class="mnemonic">💡 <b>Analogía:</b> Dárselo a probar al cliente y que te diga "Sí, esto resuelve mi problema de ventas". Le da <b>Val</b>or a su vida (<b>Val</b>idación).</div>'},
+  {n:19,t:'4',q:'🏃‍♂️ Tipo de verificación que se basa en la EJECUCIÓN del programa', a:'Dinámica<div class="mnemonic">💡 <b>Analogía:</b> Presionar *Run* en tu IDE y usar la app en el simulador o dispositivo físico. El software está vivo, en movimiento (<b>dinámico</b>).</div>'},
+  {n:20,t:'4',q:'🛑 Tipo de verificación que NO necesita ejecución; se basa en sintaxis y diseño', a:'Estática<div class="mnemonic">💡 <b>Analogía:</b> Hacer un "Code Review" en GitHub leyendo el PR (Pull Request) de un compañero, sin compilarlo. El código está quieto (<b>estático</b>).</div>'},
+
+  /* EQUIPO 6: MÉTRICAS */
+  {n:21,t:'6',q:'📏 ¿Qué es una medida en software?', a:'Número simple que describe algo de un proceso o producto<div class="mnemonic">💡 <b>Analogía:</b> Obtienes un "50". Es un número crudo sin contexto. Esa es la <b>medida</b> pura.</div>'},
+  {n:22,t:'6',q:'📋 ¿Qué es la medición?', a:'Recopilación de una medida<div class="mnemonic">💡 <b>Analogía:</b> El acto de entrar a Jira y ponerte a contar cuántos bugs hay reportados. La acción de <b>recopilar</b> datos.</div>'},
+  {n:23,t:'6',q:'🧠 ¿Qué es una métrica?', a:'Una medida con contexto<div class="mnemonic">💡 <b>Analogía:</b> Si el "50" es la medida, la métrica es "50 bugs <i>en el módulo de login durante este mes</i>". Le diste contexto.</div>'},
+  {n:24,t:'6',q:'📈 ¿Qué es un indicador?', a:'Una métrica que ayuda a tomar decisiones<div class="mnemonic">💡 <b>Analogía:</b> "La tasa de crasheos es del 5%, ¡detengan el lanzamiento a la App Store!". La métrica te <b>indicó</b> qué hacer.</div>'},
+  {n:25,t:'6',q:'🎯 ¿Cuáles son las 4 razones para medir en software?', a:'Caracterizar, evaluar, predecir y mejorar<div class="mnemonic">💡 <b>Acrónimo:</b> <b>C-E-P-M</b>. Conoces cómo estás (C), lo evalúas (E), predices qué pasará (P) para poder Mejorar (M).</div>'},
+  {n:26,t:'6',q:'📊 ¿Cuáles son los dos tipos de indicadores?', a:'De proyecto y de proceso<div class="mnemonic">💡 <b>Nemotecnia:</b> Las dos P\'s: <b>P</b>royecto (el estado de la app en sí) y el <b>P</b>roceso (cómo la estás desarrollando).</div>'},
+  {n:27,t:'6',q:'🎛️ ¿Cuál es el único factor controlable para mejorar la calidad?', a:'El proceso<div class="mnemonic">💡 <b>Analogía:</b> No puedes controlar que no salgan bugs por arte de magia, pero sí puedes controlar el <b>proceso</b> de obligar a hacer Code Reviews para evitarlos.</div>'},
+  {n:28,t:'6',q:'💻 ¿Qué significan las siglas LDC?', a:'Líneas de Código<div class="mnemonic">💡 <b>Nemotecnia:</b> <b>L</b>íneas <b>D</b>e <b>C</b>ódigo (En inglés lo verás como LOC o Lines Of Code).</div>'},
+  {n:29,t:'6',q:'⚠️ ¿Cuál es el problema de medir por LDC?', a:'Depende del lenguaje de programación usado<div class="mnemonic">💡 <b>Analogía:</b> Hacer una UI en HTML/CSS plano te toma 500 líneas. Hacer lo mismo en SwiftUI te toma 50. Medir por líneas no es justo entre tecnologías.</div>'},
+  {n:30,t:'6',q:'✨ ¿Qué son los Puntos de Función?', a:'Miden funcionalidades, no líneas de código<div class="mnemonic">💡 <b>Analogía:</b> En vez de contar líneas, cuentas pantallas o features (Ej: Login = 1 punto, Carrito = 2 puntos). Miden lo que el software <b>hace</b>.</div>'},
+  {n:31,t:'6',q:'🏆 ¿Cuál es la ventaja de los Puntos de Función sobre LDC?', a:'No dependen del lenguaje de programación<div class="mnemonic">💡 <b>Analogía:</b> Un "Feature de Login" vale lo mismo en puntos ya sea que lo programes en C#, Swift, Python o Java.</div>'},
+  {n:32,t:'6',q:'🛡️ ¿Qué significan las siglas SQA?', a:'Software Quality Assurance<div class="mnemonic">💡 <b>Nemotecnia:</b> Aseguramiento (Assurance) de la Calidad del Software. Garantizar que entregas algo premium.</div>'},
+  {n:33,t:'6',q:'⚖️ ¿En qué se diferencian Control y Garantía de Calidad?', a:'Control revisa el producto; Garantía revisa el proceso<div class="mnemonic">💡 <b>Analogía:</b> Control son los Testers jugando con la app final. Garantía es el auditor verificando que los Testers hagan su trabajo documentado y ordenado.</div>'},
+  {n:34,t:'6',q:'🐛 ¿Qué mide el EED?', a:'Cuántos errores se encuentran antes de entregar el software<div class="mnemonic">💡 <b>Nemotecnia:</b> <b>E</b>rrores <b>E</b>ncontrados antes del <b>D</b>elivery. Cuántos bugs mataste en desarrollo antes de subirla a la tienda.</div>'},
+  {n:35,t:'6',q:'📐 ¿Qué modelo evalúa la calidad del software desde 3 perspectivas?', a:'Modelo de McCall<div class="mnemonic">💡 <b>Nemotecnia:</b> El menú de Mc<b>Call</b> tiene 3 combos (3 Perspectivas: Operar, Transicionar, Revisar).</div>'},
+  {n:36,t:'6',q:'⚙️ ¿Qué pregunta responde la perspectiva de Operación del Producto (McCall)?', a:'Qué tan bien hace su trabajo diario<div class="mnemonic">💡 <b>Analogía:</b> ¿El usuario puede usar la app todos los días en su teléfono sin que se trabe? Eso es <b>operación</b> diaria.</div>'},
+  {n:37,t:'6',q:'🚚 ¿Qué evalúa la perspectiva de Transición del Producto (McCall)?', a:'Portabilidad, reusabilidad e interoperabilidad<div class="mnemonic">💡 <b>Analogía:</b> Si mañana quieres sacar tu app de iOS para Mac, ¿es fácil portarla y reusar el código? Eso es hacer la <b>transición</b> tecnológica.</div>'},
+  {n:38,t:'6',q:'🖐️ ¿Qué significa FURPS?', a:'Funcionalidad, Usabilidad, Fiabilidad, Rendimiento y Soporte<div class="mnemonic">💡 <b>Nemotecnia:</b> F-U-F-R-S (Recuerda que la R es por Rendimiento, que en inglés original es Performance).</div>'},
+  {n:39,t:'6',q:'🏢 ¿Quién desarrolló FURPS?', a:'Hewlett-Packard (HP)<div class="mnemonic">💡 <b>Nemotecnia:</b> Imagina una laptop <b>HP</b> con un sticker gigante que dice FURPS.</div>'},
+  {n:40,t:'6',q:'🔢 ¿Cuántos atributos tiene el estándar ISO 9126?', a:'Seis atributos<div class="mnemonic">💡 <b>Nemotecnia visual:</b> ISO 912<b>6</b> termina exactamente en <b>6</b>.</div>'},
+
+  /* EQUIPO 5: VERIFICACIÓN FORMAL */
+  {n:41,t:'5',q:'🧮 ¿Qué utiliza la verificación formal para validar software?', a:'Matemáticas y lógica<div class="mnemonic">💡 <b>Analogía:</b> En lugar de poner a alguien a probar si la app crashea, usas teoremas algebraicos y lógica booleana para demostrar matemáticamente que es imposible que falle.</div>'},
+  {n:42,t:'5',q:'🛡️ ¿Qué busca garantizar la verificación formal?', a:'Correcta operación del software<div class="mnemonic">💡 <b>Analogía:</b> Garantiza, sin margen de error, que el software va a operar de forma perfecta. 100% libre de bugs lógicos.</div>'},
+  {n:43,t:'5',q:'🖥️ ¿Qué lenguaje compila CompCert?', a:'Lenguaje C<div class="mnemonic">💡 <b>Nemotecnia:</b> El nombre lo dice todo: <b>C</b>omp<b>C</b>ert es para lenguaje <b>C</b>.</div>'},
+  {n:44,t:'5',q:'🕵️ ¿Qué evita CompCert en el proceso de compilación?', a:'Errores ocultos introducidos por el compilador<div class="mnemonic">💡 <b>Analogía:</b> A veces tu código es perfecto, pero el traductor (compilador) a lenguaje máquina se equivoca y le mete un bug. CompCert evita eso.</div>'},
+  {n:45,t:'5',q:'🧠 ¿Qué tipo de sistema es seL4?', a:'Microkernel verificado formalmente<div class="mnemonic">💡 <b>Nemotecnia:</b> seL<b>4</b> es un sistema base chiquitito (<b>Micro</b>kernel) que pasó pruebas matemáticas.</div>'},
+  {n:46,t:'5',q:'✨ ¿Qué demostró seL4 con la verificación formal?', a:'Que opera sin errores (probado matemáticamente)<div class="mnemonic">💡 <b>Analogía:</b> Fue el primer núcleo de sistema operativo en el mundo que pudo demostrar con una fórmula que tiene literalmente 0 errores.</div>'},
+  {n:47,t:'5',q:'🚀 ¿Dónde se utiliza seL4 principalmente?', a:'Sistemas críticos (aeroespacial, militar, médico)<div class="mnemonic">💡 <b>Analogía:</b> El software de un cohete o un marcapasos. Si sale un "Pantallazo Azul", muere alguien o se pierden billones. Es código hiper <b>crítico</b>.</div>'},
+  {n:48,t:'5',q:'💸 ¿Qué manejan los smart contracts?', a:'Dinero de forma automática en blockchain<div class="mnemonic">💡 <b>Analogía:</b> Es un `if/else` subido a la red que dice "Si Juan paga, envíale la propiedad". Ejecuta acuerdos financieros solos.</div>'},
+  {n:49,t:'5',q:'🚨 ¿Qué puede ocurrir si un smart contract tiene errores?', a:'Robos millonarios<div class="mnemonic">💡 <b>Analogía:</b> Como el código mueve dinero real sin intermediarios, un simple error de lógica de un programador puede hacer que un hacker drene millones al instante.</div>'},
+  {n:50,t:'5',q:'⛓️ ¿Qué tecnología usan los contratos inteligentes?', a:'Blockchain Ethereum<div class="mnemonic">💡 <b>Analogía:</b> Ethereum fue la red pionera en permitir subir código (contratos), a diferencia de Bitcoin que solo mueve saldos.</div>'},
+  {n:51,t:'5',q:'✅ ¿Qué comprueba la verificación formal en blockchain?', a:'Que la lógica del contrato es correcta<div class="mnemonic">💡 <b>Analogía:</b> Demuestra matemáticamente que no hay bucles infinitos ni huecos donde el dinero se pueda perder o multiplicar por error.</div>'},
+  {n:52,t:'5',q:'💥 ¿Qué tipo de fallos ayuda a evitar la verificación formal?', a:'Fallos críticos en el software<div class="mnemonic">💡 <b>Nemotecnia:</b> Al usar mates pesadas, su objetivo no es evitar fallos estéticos (UI), sino fallos de nivel <b>crítico/catastrófico</b>.</div>'},
+  {n:53,t:'5',q:'📈 ¿Qué aspecto del software mejora la verificación formal?', a:'La calidad del software<div class="mnemonic">💡 <b>Analogía:</b> Al someter el código a pruebas matemáticas exhaustivas, elevas su robustez y <b>calidad</b> al estándar más alto posible en ingeniería.</div>'},
+  {n:54,t:'5',q:'🐛 ¿Qué puede introducir un compilador normal (no verificado)?', a:'Errores nuevos en el código compilado<div class="mnemonic">💡 <b>Analogía:</b> Usar un compilador cualquiera es como usar Google Translate para un documento legal: la idea original era buena, pero la traducción puede traer desastres ocultos.</div>'},
+  {n:55,t:'5',q:'🏆 ¿Qué garantiza CompCert que un compilador normal no puede?', a:'Código compilado correcto y libre de errores<div class="mnemonic">💡 <b>Nemotecnia:</b> <b>Comp</b>ila con <b>Cert</b>eza. Garantiza que el binario final hace exactamente lo que el código en C dictaba, sin sorpresas.</div>'},
+  {n:56,t:'5',q:'📜 ¿Qué se verifica exactamente en seL4?', a:'Su especificación exacta (comportamiento esperado)<div class="mnemonic">💡 <b>Analogía:</b> Se compara el código contra el manual de diseño (la <b>especificación</b>). Si el manual dice X, el código hace X al 100%, ni más ni menos.</div>'},
+  {n:57,t:'5',q:'🦹‍♂️ ¿Qué puede explotar un hacker en los smart contracts?', a:'Contratos vulnerables (con errores de lógica)<div class="mnemonic">💡 <b>Analogía:</b> Los hackers no atacan el servidor físico (blockchain es descentralizada), atacan la mala programación y la <b>lógica vulnerable</b> del código que tú escribiste.</div>'},
+  {n:58,t:'5',q:'📐 ¿Qué tipo de herramienta es la verificación formal?', a:'Herramienta matemática para demostrar propiedades<div class="mnemonic">💡 <b>Nemotecnia:</b> Piensa en tu clase de matemáticas discretas. No es una herramienta de testing (QA), es una herramienta puramente <b>matemática</b> de demostración.</div>'},
+  {n:59,t:'5',q:'🏦 ¿Qué aumenta la verificación formal en sistemas financieros?', a:'La seguridad del sistema<div class="mnemonic">💡 <b>Analogía:</b> Si procesas transferencias bancarias o tarjetas de crédito, comprobar tu código con matemáticas blinda la <b>seguridad</b> contra cualquier ataque externo.</div>'},
+  {n:60,t:'5',q:'🤝 ¿Qué permite demostrar la verificación formal sobre el software?', a:'Que es confiable y correcto<div class="mnemonic">💡 <b>Nemotecnia:</b> La doble C de la alta ingeniería: Que tu producto es <b>C</b>onfiable y <b>C</b>orrecto.</div>'}
+];
+
+// --- EXTRACT ANSWERS FOR TESTS (Strips out mnemonic div) ---
+const getCleanAnswer = (htmlString) => {
+  return htmlString.split('<div class="mnemonic">')[0];
+};
+
+// --- POMODORO LOGIC ---
+let pomoInterval;
+let isPomoRunning = false;
+let isWorkMode = true; 
+let timeLeft = 25 * 60;
+
+function updatePomoDisplay() {
+  const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+  const s = (timeLeft % 60).toString().padStart(2, '0');
+  const timeEl = document.getElementById('pomo-time');
+  timeEl.textContent = `${m}:${s}`;
+  
+  if (isWorkMode) {
+    timeEl.classList.remove('break');
+    document.getElementById('pomo-label').textContent = 'FOCUS';
+  } else {
+    timeEl.classList.add('break');
+    document.getElementById('pomo-label').textContent = 'RELAX';
+  }
+}
+
+function togglePomodoro() {
+  const btn = document.getElementById('pomo-btn');
+  if (isPomoRunning) {
+    clearInterval(pomoInterval);
+    btn.textContent = '▶';
+    isPomoRunning = false;
+  } else {
+    btn.textContent = '⏸';
+    isPomoRunning = true;
+    pomoInterval = setInterval(() => {
+      timeLeft--;
+      if (timeLeft < 0) {
+        clearInterval(pomoInterval);
+        isPomoRunning = false;
+        btn.textContent = '▶';
+        isWorkMode = !isWorkMode;
+        timeLeft = isWorkMode ? 25 * 60 : 5 * 60;
+        updatePomoDisplay();
+        alert(isWorkMode ? '¡Se acabó el descanso! A darle.' : '¡Buen trabajo! Tómate 5 minutos.');
+      } else {
+        updatePomoDisplay();
+      }
+    }, 1000);
+  }
+}
+
+// Variables Globales App
+let appMode = 'flash'; 
+let currentModule = 'all'; 
+let state = JSON.parse(localStorage.getItem('vyvds3')||'{}');
+
+// Utils
+function shuffle(array) {
+  let arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function save() { localStorage.setItem('vyvds3', JSON.stringify(state)); }
+
+// --- CONTROL PRINCIPAL ---
+function switchAppMode(mode, btn) {
+  appMode = mode;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('flashcard-view').style.display = mode === 'flash' ? 'block' : 'none';
+  document.getElementById('test-view').style.display = mode === 'test' ? 'block' : 'none';
+  setModule(currentModule); 
+}
+
+function setModule(mod, btn = null) {
+  currentModule = mod;
+  if(btn) {
+    document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  if (appMode === 'flash') initFlashcards();
+  else startTest();
+}
+
+// --- LOGICA FLASHCARDS ---
+let fDeck = [], fi = 0, fRevealed = false;
+function initFlashcards() {
+  let filtered = [];
+  if (currentModule === 'repasar') {
+    filtered = QS.filter(q => state[q.n] === 'flagged');
+  } else if (currentModule === 'all') {
+    filtered = [...QS];
+  } else {
+    filtered = QS.filter(q => q.t === currentModule);
+  }
+  
+  fDeck = shuffle(filtered);
+  fi = 0; fRevealed = false;
+  renderCard();
+}
+
+function renderCard() {
+  const card = document.getElementById('fcard');
+  if (!fDeck.length) {
+    card.style.borderStyle = 'dashed';
+    document.getElementById('fc-meta').style.display = 'none';
+    document.getElementById('fc-tap').style.display = 'none';
+    document.getElementById('fc-a').classList.remove('show');
+    document.getElementById('fc-q').innerHTML = currentModule === 'repasar' 
+        ? 'No hay preguntas marcadas para repasar.' 
+        : 'Mazo vacío.';
+    document.getElementById('fc-counter').textContent = '0 / 0';
+    return;
+  }
+  
+  card.style.borderStyle = 'solid';
+  document.getElementById('fc-meta').style.display = 'flex';
+  
+  const q = fDeck[fi];
+  document.getElementById('fc-num').textContent = '#' + String(q.n).padStart(2,'0');
+  const teamEl = document.getElementById('fc-team');
+  teamEl.textContent = 'Equipo ' + q.t;
+  teamEl.className = 'fcard-team bg-t' + q.t;
+
+  document.getElementById('fc-q').innerHTML = q.q;
+  document.getElementById('fc-a').innerHTML = q.a;
+  document.getElementById('fc-a').classList.remove('show');
+  document.getElementById('fc-tap').style.display = '';
+  document.getElementById('fc-counter').textContent = (fi+1) + ' / ' + fDeck.length;
+  fRevealed = false;
+  
+  const s = state[q.n] || '';
+  document.getElementById('fm-done').className = 'fmark' + (s === 'done' ? ' done-on' : '');
+  document.getElementById('fm-flag').className = 'fmark' + (s === 'flagged' ? ' flag-on' : '');
+}
+
+function revealFlash() {
+  if (fRevealed || !fDeck.length) return;
+  fRevealed = true;
+  document.getElementById('fc-a').classList.add('show');
+  document.getElementById('fc-tap').style.display = 'none';
+}
+function flashMove(dir) {
+  if (!fDeck.length) return;
+  fi = (fi + dir + fDeck.length) % fDeck.length;
+  renderCard();
+}
+function flashMark(m) {
+  if (!fDeck.length) return;
+  state[fDeck[fi].n] = state[fDeck[fi].n] === m ? '' : m;
+  save(); 
+  
+  if(currentModule === 'repasar' && state[fDeck[fi].n] !== 'flagged') {
+     fDeck.splice(fi, 1);
+     if (fi >= fDeck.length) fi = 0;
+  }
+  renderCard();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (appMode !== 'flash' || fDeck.length === 0) return;
+  if (e.code === 'Space') { e.preventDefault(); revealFlash(); }
+  if (e.code === 'ArrowRight') { e.preventDefault(); flashMove(1); }
+  if (e.code === 'ArrowLeft') { e.preventDefault(); flashMove(-1); }
+  if (e.key === '1') flashMark('done');
+  if (e.key === '2') flashMark('flagged');
+});
+
+
+// --- LOGICA EXAMEN ---
+let testDeck = [], testIdx = 0, testScore = 0;
+
+function startTest() {
+  document.getElementById('test-active-area').style.display = 'block';
+  document.getElementById('test-results').style.display = 'none';
+  document.getElementById('btn-next-q').classList.remove('show');
+
+  let pool = [];
+  if (currentModule === 'repasar') {
+    pool = QS.filter(q => state[q.n] === 'flagged');
+    if (pool.length < 4) {
+      alert("Necesitas al menos 4 preguntas marcadas para hacer un examen de repaso.");
+      switchAppMode('flash', document.querySelector('.toggle-btn.active'));
+      return;
+    }
+  } else {
+    pool = currentModule === 'all' ? [...QS] : QS.filter(q => q.t === currentModule);
+  }
+  
+  testDeck = shuffle(pool).slice(0, 15);
+  testIdx = 0; testScore = 0;
+  renderTestQuestion();
+}
+
+function renderTestQuestion() {
+  const q = testDeck[testIdx];
+  document.getElementById('test-progress').textContent = `Pregunta ${testIdx + 1} de ${testDeck.length}`;
+  const badge = document.getElementById('test-team-badge');
+  badge.textContent = 'Equipo ' + q.t;
+  badge.className = 'fcard-team bg-t' + q.t;
+  document.getElementById('test-q').innerHTML = q.q; 
+
+  let correctAns = getCleanAnswer(q.a);
+  let allAnswers = QS.map(item => getCleanAnswer(item.a));
+  let distractors = allAnswers.filter(a => a !== correctAns);
+  distractors = shuffle(distractors).slice(0, 3);
+  let options = shuffle([correctAns, ...distractors]);
+
+  const optsContainer = document.getElementById('test-options');
+  optsContainer.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.textContent = opt;
+    btn.onclick = () => selectOption(btn, opt === correctAns, correctAns);
+    optsContainer.appendChild(btn);
+  });
+}
+
+function selectOption(btn, isCorrect, correctAnsText) {
+  const btns = document.querySelectorAll('.opt-btn');
+  btns.forEach(b => b.disabled = true);
+
+  if (isCorrect) {
+    btn.classList.add('correct');
+    testScore++;
+  } else {
+    btn.classList.add('wrong');
+    btns.forEach(b => { if(b.textContent === correctAnsText) b.classList.add('correct'); });
+  }
+  document.getElementById('btn-next-q').classList.add('show');
+}
+
+function nextTestQuestion() {
+  document.getElementById('btn-next-q').classList.remove('show');
+  testIdx++;
+  if (testIdx >= testDeck.length) finishTest();
+  else renderTestQuestion();
+}
+
+function finishTest() {
+  document.getElementById('test-active-area').style.display = 'none';
+  const resScreen = document.getElementById('test-results');
+  resScreen.style.display = 'block';
+
+  const pct = Math.round((testScore / testDeck.length) * 100);
+  const circle = document.getElementById('score-display');
+  circle.textContent = pct + '%';
+  
+  let msg = "";
+  if(pct === 100) { msg = "¡Perfecto! Estás más que listo."; circle.style.borderColor = "var(--memory-green)"; circle.style.color = "var(--memory-green)";}
+  else if(pct >= 80) { msg = "Muy sólido. Solo repasa los detalles."; circle.style.borderColor = "var(--focus-blue)"; circle.style.color = "var(--text)";}
+  else { msg = "Aún hay áreas de oportunidad. Sigue dando repasos."; circle.style.borderColor = "var(--alert-orange)"; circle.style.color = "var(--alert-orange)";}
+  
+  document.getElementById('results-msg').textContent = msg;
+}
+
+initFlashcards();
+</script>
+</body>
+</html>
+
+```
